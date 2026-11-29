@@ -803,7 +803,7 @@ namespace lsp
             "Multisampler",
             B_SAMPLERS,
             "GsNfZ0TF-bk",
-            "This plugin implements multi-instrument MIDI sample player with stereo input\nand stereo output. For each instrument there are up to eight samples available\nto play for different note velocities. Also each instrument has it's own stereo\noutput that makes possible to record instrument outputs into individual tracks."
+            "This plugin implements multi-instrument MIDI sample player with stereo input\nand stereo output. For each instrument there are up to eight samples available\nto play for different note velocities. Also each instrument has its own stereo\noutput that makes possible to record instrument outputs into individual tracks."
         };
 
         //-------------------------------------------------------------------------
