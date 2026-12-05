@@ -1,6 +1,6 @@
 /*
- * Copyright (C) 2025 Linux Studio Plugins Project <https://lsp-plug.in/>
- *           (C) 2025 Vladimir Sadovnikov <sadko4u@gmail.com>
+ * Copyright (C) 2026 Linux Studio Plugins Project <https://lsp-plug.in/>
+ *           (C) 2026 Vladimir Sadovnikov <sadko4u@gmail.com>
  *
  * This file is part of lsp-plugins-sampler
  * Created on: 12 июл. 2021 г.
@@ -1339,46 +1339,57 @@ namespace lsp
 
         void sampler_kernel::process_file_load_requests()
         {
-            // Process file load requests
-            for (size_t i=0; i<nFiles; ++i)
+            size_t changes;
+
+            do
             {
-                // Get descriptor
-                afile_t *af             = &vFiles[i];
-                if (af->pFile == NULL)
-                    continue;
+                changes     = 0;
 
-                // Get path
-                plug::path_t *path = af->pFile->buffer<plug::path_t>();
-                if (path == NULL)
-                    continue;
-
-                // If there is new load request and loader is idle, then wake up the loader
-                if ((path->pending()) && (af->pLoader->idle()) && (af->pRenderer->idle()))
+                // Process file load requests
+                for (size_t i=0; i<nFiles; ++i)
                 {
-                    // Try to submit task
-                    if (pExecutor->submit(af->pLoader))
+                    // Get descriptor
+                    afile_t * const af          = &vFiles[i];
+                    if (af->pFile == NULL)
+                        continue;
+
+                    // Get path
+                    plug::path_t * const path   = af->pFile->buffer<plug::path_t>();
+                    if (path == NULL)
+                        continue;
+
+                    // If there is new load request and loader is idle, then wake up the loader
+                    if ((path->pending()) && (af->pLoader->idle()) && (af->pRenderer->idle()))
                     {
+                        // Try to submit task
+                        if (pExecutor->submit(af->pLoader))
+                        {
+                            ++af->nUpdateReq;
+                            af->nStatus     = STATUS_LOADING;
+                            lsp_trace("successfully submitted loader task");
+                            path->accept();
+                            ++changes;
+                        }
+                    }
+
+                    if ((path->accepted()) && (af->pLoader->completed()))
+                    {
+                        // Commit the result
+                        af->nStatus     = af->pLoader->code();
+                        af->fLength     = (af->nStatus == STATUS_OK) ? af->pOriginal->duration() * 1000.0f : 0.0f;
+
+                        // Trigger the sample for update and the state for reorder
                         ++af->nUpdateReq;
-                        af->nStatus     = STATUS_LOADING;
-                        lsp_trace("successfully submitted loader task");
-                        path->accept();
+                        bReorder        = true;
+
+                        // Now we can surely commit changes and reset task state
+                        path->commit();
+                        af->pLoader->reset();
+                        ++changes;
                     }
                 }
-                else if ((path->accepted()) && (af->pLoader->completed()))
-                {
-                    // Commit the result
-                    af->nStatus     = af->pLoader->code();
-                    af->fLength     = (af->nStatus == STATUS_OK) ? af->pOriginal->duration() * 1000.0f : 0.0f;
 
-                    // Trigger the sample for update and the state for reorder
-                    ++af->nUpdateReq;
-                    bReorder        = true;
-
-                    // Now we can surely commit changes and reset task state
-                    path->commit();
-                    af->pLoader->reset();
-                }
-            }
+            } while (changes > 0);
         }
 
         void sampler_kernel::process_file_render_requests()
