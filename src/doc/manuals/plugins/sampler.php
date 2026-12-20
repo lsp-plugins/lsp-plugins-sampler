@@ -96,14 +96,14 @@ There are up to eight samples available to play for different note velocities.</
 		<li><b>Loop button</b> - enables the loop feature.</li>
 		<li><b>Loop mode</b> - combo box that allows to select loop mode:</li>
 		<ul>
-			<li><b>Simple: Direct</b> - the loop is always played in the direction from the beginning of the sample up to it's end.</li>
-			<li><b>Simple: Reverse</b> - the loop is always played in the direction from the end of the sample up to it's beginning.</li>
-			<li><b>PP: Half Direct</b> - ping-pong, the alternation of the direction playback. The loop starts to play in the direction from the start of the sample up to it's start. It is allowed to leave the playback loop at any time.</li>
-			<li><b>PP: Half Reverse</b> - ping-pong, the alternation of the direction playback. The loop starts to play in the direction from the end of the sample up to it's beginning. It is allowed to leave the playback loop at any time.</li>
-			<li><b>PP: Full Direct</b> - ping-pong, the alternation of the direction playback. The loop starts to play in the direction from the start of the sample up to it's start. It is allowed to leave the playback loop only when the playback is performed in the opposite to the initial direction.</li>
-			<li><b>PP: Full Reverse</b> - ping-pong, the alternation of the direction playback. The loop starts to play in the direction from the end of the sample up to it's beginning. It is allowed to leave the playback loop only when the playback is performed in the opposite to the initial direction.</li>
-			<li><b>PP: Smart Direct</b> - ping-pong, the alternation of the direction playback. The loop starts to play in the direction from the start of the sample up to it's start. It is allowed to leave the playback loop only when the playback is performed in direction from the beginning of the sample up to it's end.</li>
-			<li><b>PP: Smart Reverse</b> - ping-pong, the alternation of the direction playback. The loop starts to play in the direction from the end of the sample up to it's beginning. It is allowed to leave the playback loop only when the playback is performed in direction from the beginning of the sample up to it's end.</li>
+			<li><b>Simple: Direct</b> - the loop is always played in the direction from the beginning of the sample up to its end.</li>
+			<li><b>Simple: Reverse</b> - the loop is always played in the direction from the end of the sample up to its beginning.</li>
+			<li><b>PP: Half Direct</b> - ping-pong, the alternation of the direction playback. The loop starts to play in the direction from the start of the sample up to its start. It is allowed to leave the playback loop at any time.</li>
+			<li><b>PP: Half Reverse</b> - ping-pong, the alternation of the direction playback. The loop starts to play in the direction from the end of the sample up to its beginning. It is allowed to leave the playback loop at any time.</li>
+			<li><b>PP: Full Direct</b> - ping-pong, the alternation of the direction playback. The loop starts to play in the direction from the start of the sample up to its start. It is allowed to leave the playback loop only when the playback is performed in the opposite to the initial direction.</li>
+			<li><b>PP: Full Reverse</b> - ping-pong, the alternation of the direction playback. The loop starts to play in the direction from the end of the sample up to its beginning. It is allowed to leave the playback loop only when the playback is performed in the opposite to the initial direction.</li>
+			<li><b>PP: Smart Direct</b> - ping-pong, the alternation of the direction playback. The loop starts to play in the direction from the start of the sample up to its start. It is allowed to leave the playback loop only when the playback is performed in direction from the beginning of the sample up to its end.</li>
+			<li><b>PP: Smart Reverse</b> - ping-pong, the alternation of the direction playback. The loop starts to play in the direction from the end of the sample up to its beginning. It is allowed to leave the playback loop only when the playback is performed in direction from the beginning of the sample up to its end.</li>
 		</ul>
 		<li><b>Crossfade selection</b> - allows to switch the cross-fade type between consequent parts of the sample.</li>
 		<ul>
