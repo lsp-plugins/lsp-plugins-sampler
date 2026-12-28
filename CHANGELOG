@@ -3,6 +3,8 @@
 *******************************************************************************
 
 === 1.0.42 ===
+* Multisampler plugins now provide names of instruments as names of MIDI notes to the host
+  (LV2 format only, requires support of MIDNAM extension by the host).
 
 
 === 1.0.41 ===

@@ -99,6 +99,26 @@ namespace lsp
                     plug::IPort        *pNoteOff;                                               // Note off switch
                 } sampler_t;
 
+                /**
+                 * Listener that tracks changes of instrument names in the KVT storage
+                 */
+                class NameListener: public core::KVTListener
+                {
+                    private:
+                        sampler            *pSampler;
+
+                    private:
+                        void                notify(const char *id);
+
+                    public:
+                        explicit NameListener(sampler *base);
+
+                    public:
+                        virtual void        created(core::KVTStorage *storage, const char *id, const core::kvt_param_t *param, size_t pending) override;
+                        virtual void        changed(core::KVTStorage *storage, const char *id, const core::kvt_param_t *oval, const core::kvt_param_t *nval, size_t pending) override;
+                        virtual void        removed(core::KVTStorage *storage, const char *id, const core::kvt_param_t *param, size_t pending) override;
+                };
+
             protected:
                 size_t              nChannels;          // Number of channels per output
                 size_t              nSamplers;          // Number of samplers
@@ -113,6 +133,8 @@ namespace lsp
                 float               fDry;               // Dry amount
                 float               fWet;               // Wet amount
                 bool                bMuting;            // Global muting option
+                NameListener        sNameListener;      // Listener for changes of instrument names
+                bool                bNameListener;      // Listener has been bound to the KVT storage
 
                 plug::IPort        *pMidiIn;            // MIDI input port
                 plug::IPort        *pMidiOut;           // MIDI output port
@@ -138,6 +160,7 @@ namespace lsp
                 void            dump_sampler(dspu::IStateDumper *v, const sampler_t *s) const;
                 void            dump_channel(dspu::IStateDumper *v, const channel_t *s) const;
 
+                void            unbind_name_listener();
                 void            do_destroy();
 
             protected:
@@ -161,6 +184,8 @@ namespace lsp
                 virtual void    ui_activated() override;
 
                 virtual void    process(size_t samples) override;
+
+                virtual status_t note_names(core::NoteNames *names) override;
 
                 virtual void    dump(dspu::IStateDumper *v) const override;
         };

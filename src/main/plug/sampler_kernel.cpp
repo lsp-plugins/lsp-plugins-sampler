@@ -128,6 +128,7 @@ namespace lsp
             vBuffer         = NULL;
             bBypass         = false;
             bReorder        = false;
+            bFilesChanged   = false;
             bHandleVelocity = true;
             bEnvelopeEdit   = false;
             fFadeout        = 10.0f;
@@ -271,6 +272,7 @@ namespace lsp
                 af->fLength                 = 0.0f;
                 af->fActualLength           = 0.0f;
                 af->nStatus                 = STATUS_UNSPECIFIED;
+                af->sLoadedPath             = NULL;
                 af->bOn                     = true;
                 af->bEnvelopeOn             = false;
                 af->bEnvelopeHoldOn         = false;
@@ -541,6 +543,11 @@ namespace lsp
 
             // Destroy all sample-related data
             unload_afile(af);
+            if (af->sLoadedPath != NULL)
+            {
+                free(af->sLoadedPath);
+                af->sLoadedPath = NULL;
+            }
 
             // Active sample is bound to the sampler, controlled by GC
             af->pActive     = NULL;
@@ -834,6 +841,42 @@ namespace lsp
             }
         }
 
+        bool sampler_kernel::commit_files_changed()
+        {
+            const bool result   = bFilesChanged;
+            bFilesChanged       = false;
+            return result;
+        }
+
+        void sampler_kernel::set_loaded_path(afile_t *af, char *path)
+        {
+            // Called only by the loader task
+            sPathMutex.lock();
+            lsp::swap(af->sLoadedPath, path);
+            sPathMutex.unlock();
+
+            if (path != NULL)
+                free(path);
+        }
+
+        bool sampler_kernel::get_loaded_file(LSPString *dst) const
+        {
+            if (vFiles == NULL)
+                return false;
+
+            sPathMutex.lock();
+            lsp_finally { sPathMutex.unlock(); };
+
+            for (size_t i=0; i<nFiles; ++i)
+            {
+                const char *path    = vFiles[i].sLoadedPath;
+                if (path != NULL)
+                    return dst->set_utf8(path);
+            }
+
+            return false;
+        }
+
         status_t sampler_kernel::load_file(afile_t *file)
         {
             // Load sample
@@ -843,6 +886,8 @@ namespace lsp
             if ((file == NULL) || (file->pFile == NULL))
                 return STATUS_UNKNOWN_ERR;
 
+            // The previous file is not loaded anymore
+            set_loaded_path(file, NULL);
             unload_afile(file);
 
             // Get path
@@ -891,6 +936,7 @@ namespace lsp
             // Commit the result
             lsp_trace("file successfully loaded: %s", fname);
             lsp::swap(file->pOriginal, source);
+            set_loaded_path(file, strdup(fname));
 
             return STATUS_OK;
         }
@@ -1381,6 +1427,7 @@ namespace lsp
                         // Trigger the sample for update and the state for reorder
                         ++af->nUpdateReq;
                         bReorder        = true;
+                        bFilesChanged   = true;
 
                         // Now we can surely commit changes and reset task state
                         path->commit();
@@ -1725,6 +1772,7 @@ namespace lsp
             v->write("fLength", f->fLength);
             v->write("fActualLength", f->fActualLength);
             v->write("nStatus", f->nStatus);
+            v->write("sLoadedPath", static_cast<const void *>(f->sLoadedPath)); // Only pointer, the string can be freed by loader
             v->write("bOn", f->bOn);
             v->write("bEnvelopeOn", f->bEnvelopeOn);
             v->write("bEnvelopeHoldOn", f->bEnvelopeHoldOn);
@@ -1822,6 +1870,7 @@ namespace lsp
             v->write("vBuffer", vBuffer);
             v->write("bBypass", bBypass);
             v->write("bReorder", bReorder);
+            v->write("bFilesChanged", bFilesChanged);
             v->write("bHandleVelocity", bHandleVelocity);
             v->write("fFadeout", fFadeout);
             v->write("fDynamics", fDynamics);
