@@ -495,7 +495,7 @@ namespace lsp
 
             for (size_t i=0; i<nSamplers; ++i)
             {
-                sampler_t *s    = &vSamplers[i];
+                sampler_t * const s = &vSamplers[i];
 
                 // MIDI note and channel
                 const size_t note           = (s->pOctave->value() * 12) + s->pNote->value();
@@ -713,9 +713,9 @@ namespace lsp
             // Prepare audio channels
             for (size_t i=0; i<nChannels; ++i)
             {
-                channel_t *c    = &vChannels[i];
-                c->vIn          = c->pIn->buffer<float>();
-                c->vOut         = c->pOut->buffer<float>();
+                channel_t * const c             = &vChannels[i];
+                c->vIn                          = c->pIn->buffer<float>();
+                c->vOut                         = c->pOut->buffer<float>();
             }
 
             // Prepare sampler's buffers
@@ -732,9 +732,9 @@ namespace lsp
                 // Bind direct channels (if present)
                 for (size_t j=0; j<nSamplers; ++j)
                 {
-                    sampler_t *s            = &vSamplers[j];
-                    sampler_channel_t *c    = &s->vChannels[i];
-                    c->vDry                 = (c->pDry != NULL) ? c->pDry->buffer<float>() : NULL;
+                    sampler_t * const s         = &vSamplers[j];
+                    sampler_channel_t * const c = &s->vChannels[i];
+                    c->vDry                     = (c->pDry != NULL) ? c->pDry->buffer<float>() : NULL;
                 }
             }
 
@@ -747,7 +747,7 @@ namespace lsp
                 // Save input data into temporary input buffer
                 for (size_t i=0; i<nChannels; ++i)
                 {
-                    channel_t *c            = &vChannels[i];
+                    channel_t * const c     = &vChannels[i];
                     dsp::copy(c->vTmpIn, c->vIn, count);
                     dsp::fill_zero(c->vOut, count);
                 }
@@ -755,7 +755,7 @@ namespace lsp
                 // Execute all samplers
                 for (size_t i=0; i<nSamplers; ++i)
                 {
-                    sampler_t *s = &vSamplers[i];
+                    sampler_t * const s     = &vSamplers[i];
 
                     // Call sampler for processing
                     s->sSampler.process(tmp_listen, tmp_outs, tmp_ins, count);
@@ -763,7 +763,7 @@ namespace lsp
                     // Preprocess dry channels: fill with zeros
                     for (size_t j=0; j<nChannels; ++j)
                     {
-                        sampler_channel_t *c    = &s->vChannels[j];
+                        sampler_channel_t * const c = &s->vChannels[j];
                         if (c->vDry != NULL)
                             dsp::fill_zero(c->vDry, count);
                     }
@@ -815,7 +815,7 @@ namespace lsp
                 // Post-process the summarized signal from samplers
                 for (size_t i=0; i<nChannels; ++i)
                 {
-                    channel_t *c            = &vChannels[i];
+                    channel_t * const c     = &vChannels[i];
 
                     dsp::mix2(c->vOut, c->vTmpIn, fWet, fDry, count); // Adjust volume between dry and wet channels
                     if (pBypass != NULL)
@@ -901,7 +901,7 @@ namespace lsp
             if (vSamplers == NULL)
                 return STATUS_OK;
 
-            core::KVTStorage *kvt   = kvt_lock();
+            core::KVTStorage * const kvt    = kvt_lock();
             lsp_finally {
                 if (kvt != NULL)
                     kvt_release();
@@ -910,10 +910,7 @@ namespace lsp
             for (size_t i=0; i<nSamplers; ++i)
             {
                 // Skip instruments without samples
-                const sampler_t *s      = &vSamplers[i];
-                LSPString fname;
-                if (!s->sSampler.get_loaded_file(&fname))
-                    continue;
+                const sampler_t * const s   = &vSamplers[i];
 
                 // Get name of the instrument
                 LSPString name;
@@ -934,11 +931,13 @@ namespace lsp
                 if (name.is_empty())
                 {
                     io::Path path;
-                    if ((path.set(&fname) != STATUS_OK) || (path.get_last_noext(&name) != STATUS_OK))
+                    if (!s->sSampler.get_loaded_file(&path))
+                        continue;
+                    if (path.get_last_noext(&name) != STATUS_OK)
                         continue;
                 }
 
-                const status_t res  = names->add(s->nChannelMap, s->nNote, &name);
+                const status_t res  = names->submit(s->nChannelMap, s->nNote, &name);
                 if (res != STATUS_OK)
                     return res;
             }

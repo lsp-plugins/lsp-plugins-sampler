@@ -851,15 +851,17 @@ namespace lsp
         void sampler_kernel::set_loaded_path(afile_t *af, char *path)
         {
             // Called only by the loader task
-            sPathMutex.lock();
-            lsp::swap(af->sLoadedPath, path);
-            sPathMutex.unlock();
+            {
+                sPathMutex.lock();
+                lsp_finally { sPathMutex.unlock(); };
+                lsp::swap(af->sLoadedPath, path);
+            }
 
             if (path != NULL)
                 free(path);
         }
 
-        bool sampler_kernel::get_loaded_file(LSPString *dst) const
+        bool sampler_kernel::get_loaded_file(io::Path *dst) const
         {
             if (vFiles == NULL)
                 return false;
@@ -871,7 +873,7 @@ namespace lsp
             {
                 const char *path    = vFiles[i].sLoadedPath;
                 if (path != NULL)
-                    return dst->set_utf8(path);
+                    return dst->set(path);
             }
 
             return false;

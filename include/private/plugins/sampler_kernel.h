@@ -1,6 +1,6 @@
 /*
- * Copyright (C) 2025 Linux Studio Plugins Project <https://lsp-plug.in/>
- *           (C) 2025 Vladimir Sadovnikov <sadko4u@gmail.com>
+ * Copyright (C) 2026 Linux Studio Plugins Project <https://lsp-plug.in/>
+ *           (C) 2026 Vladimir Sadovnikov <sadko4u@gmail.com>
  *
  * This file is part of lsp-plugins-sampler
  * Created on: 12 июл. 2021 г.
@@ -379,7 +379,7 @@ namespace lsp
                  * @param dst string to store the path
                  * @return true if there is at least one loaded file
                  */
-                bool        get_loaded_file(LSPString *dst) const;
+                bool        get_loaded_file(io::Path *dst) const;
 
                 /** Process the sampler kernel
                  *
