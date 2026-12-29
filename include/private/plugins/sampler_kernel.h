@@ -1,6 +1,6 @@
 /*
- * Copyright (C) 2025 Linux Studio Plugins Project <https://lsp-plug.in/>
- *           (C) 2025 Vladimir Sadovnikov <sadko4u@gmail.com>
+ * Copyright (C) 2026 Linux Studio Plugins Project <https://lsp-plug.in/>
+ *           (C) 2026 Vladimir Sadovnikov <sadko4u@gmail.com>
  *
  * This file is part of lsp-plugins-sampler
  * Created on: 12 июл. 2021 г.
@@ -31,6 +31,8 @@
 #include <lsp-plug.in/dsp-units/util/Randomizer.h>
 #include <lsp-plug.in/lltl/parray.h>
 #include <lsp-plug.in/ipc/ITask.h>
+#include <lsp-plug.in/ipc/Mutex.h>
+#include <lsp-plug.in/runtime/LSPString.h>
 #include <private/meta/sampler.h>
 
 namespace lsp
@@ -192,6 +194,7 @@ namespace lsp
                     float               fLength;                                        // Length of source sample in milliseconds
                     float               fActualLength;                                  // Length of processed sample in milliseconds
                     status_t            nStatus;                                        // Loading status
+                    char               *sLoadedPath;                                    // Path to the loaded file, protected by sPathMutex
                     bool                bOn;                                            // On flag
                     bool                bEnvelopeOn;                                    // Envelope is enabled
                     bool                bEnvelopeHoldOn;                                // Enable Hold point
@@ -274,6 +277,7 @@ namespace lsp
                 dspu::Toggle        sStop;                                              // Stop listen sample preview toggle
                 dspu::Randomizer    sRandom;                                            // Randomizer
                 GCTask              sGCTask;                                            // Garbage collection task
+                mutable ipc::Mutex  sPathMutex;                                         // Mutex that protects paths to loaded files
 
                 size_t              nFiles;                                             // Number of files
                 size_t              nActive;                                            // Number of active files
@@ -281,6 +285,7 @@ namespace lsp
                 float              *vBuffer;                                            // Buffer
                 bool                bBypass;                                            // Bypass flag
                 bool                bReorder;                                           // Reorder flag
+                bool                bFilesChanged;                                      // Set of loaded files has changed
                 bool                bHandleVelocity;                                    // Velocity handling flag
                 bool                bEnvelopeEdit;                                      // Envelope edit
                 float               fFadeout;                                           // Fadeout in milliseconds
@@ -331,6 +336,7 @@ namespace lsp
                 float                       compute_play_position(const afile_t *f);
                 void                        dump_afile(dspu::IStateDumper *v, const afile_t *f) const;
                 void                        perform_gc();
+                void                        set_loaded_path(afile_t *af, char *path);
 
             public:
                 explicit sampler_kernel();
@@ -359,6 +365,21 @@ namespace lsp
                 void        update_settings();
                 void        update_sample_rate(long sr);
                 void        sync_samples_with_ui();
+
+                /**
+                 * Check that the set of loaded files has changed since the last call and reset the flag.
+                 * Should be called from the audio thread
+                 * @return true if the set of loaded files has changed
+                 */
+                bool        commit_files_changed();
+
+                /**
+                 * Get path to the first successfully loaded file.
+                 * Not RT-safe, should not be called from the audio thread
+                 * @param dst string to store the path
+                 * @return true if there is at least one loaded file
+                 */
+                bool        get_loaded_file(io::Path *dst) const;
 
                 /** Process the sampler kernel
                  *

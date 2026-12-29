@@ -23,7 +23,10 @@
 #include <lsp-plug.in/common/alloc.h>
 #include <lsp-plug.in/common/debug.h>
 #include <lsp-plug.in/dsp/dsp.h>
+#include <lsp-plug.in/io/Path.h>
 #include <lsp-plug.in/shared/debug.h>
+#include <lsp-plug.in/stdlib/stdio.h>
+#include <lsp-plug.in/stdlib/string.h>
 
 namespace lsp
 {
@@ -78,8 +81,36 @@ namespace lsp
         } /* inline namespace */
 
         //-------------------------------------------------------------------------
+        sampler::NameListener::NameListener(sampler *base)
+        {
+            pSampler        = base;
+        }
+
+        void sampler::NameListener::notify(const char *id)
+        {
+            if (::strstr(id, "/instrument/") == id)
+                pSampler->pWrapper->query_note_names_update();
+        }
+
+        void sampler::NameListener::created(core::KVTStorage *storage, const char *id, const core::kvt_param_t *param, size_t pending)
+        {
+            notify(id);
+        }
+
+        void sampler::NameListener::changed(core::KVTStorage *storage, const char *id, const core::kvt_param_t *oval, const core::kvt_param_t *nval, size_t pending)
+        {
+            notify(id);
+        }
+
+        void sampler::NameListener::removed(core::KVTStorage *storage, const char *id, const core::kvt_param_t *param, size_t pending)
+        {
+            notify(id);
+        }
+
+        //-------------------------------------------------------------------------
         sampler::sampler(const meta::plugin_t *metadata, size_t samplers, size_t channels, bool dry_ports):
-            plug::Module(metadata)
+            plug::Module(metadata),
+            sNameListener(this)
         {
             nChannels       = channels;
             nSamplers       = lsp_min(meta::sampler_metadata::INSTRUMENTS_MAX, samplers);
@@ -105,6 +136,7 @@ namespace lsp
             fDry            = 1.0f;
             fWet            = 1.0f;
             bMuting         = false;
+            bNameListener   = false;
 
             pMidiIn         = NULL;
             pMidiOut        = NULL;
@@ -321,6 +353,17 @@ namespace lsp
                 }
             }
 
+            // Track changes of instrument names
+            if (nSamplers > 1)
+            {
+                core::KVTStorage *kvt   = kvt_lock();
+                if (kvt != NULL)
+                {
+                    lsp_finally { kvt_release(); };
+                    bNameListener           = kvt->bind(&sNameListener) == STATUS_OK;
+                }
+            }
+
             // Call for initial settings update
             lsp_trace("Calling settings update");
             update_settings();
@@ -333,13 +376,31 @@ namespace lsp
             return 1 << index;
         }
 
+        void sampler::unbind_name_listener()
+        {
+            if (!bNameListener)
+                return;
+
+            core::KVTStorage *kvt   = kvt_lock();
+            if (kvt != NULL)
+            {
+                lsp_finally { kvt_release(); };
+                kvt->unbind(&sNameListener);
+            }
+            bNameListener   = false;
+        }
+
         void sampler::destroy()
         {
+            unbind_name_listener();
             plug::Module::destroy();
         }
 
         void sampler::do_destroy()
         {
+            // The listener should not outlive the plugin even if destroy() was not called
+            unbind_name_listener();
+
             if (vSamplers != NULL)
             {
                 for (size_t i=0; i<nSamplers; ++i)
@@ -430,13 +491,19 @@ namespace lsp
             lsp_trace("note_off=%s", (note_off) ? "true" : "false");
             lsp_trace("do_mode=0x%x", int(nDOMode));
 
+            bool names_changed  = false;
+
             for (size_t i=0; i<nSamplers; ++i)
             {
-                sampler_t *s    = &vSamplers[i];
+                sampler_t * const s = &vSamplers[i];
 
                 // MIDI note and channel
-                s->nNote        = (s->pOctave->value() * 12) + s->pNote->value();
-                s->nChannelMap  = select_channels(s->pChannel->value());
+                const size_t note           = (s->pOctave->value() * 12) + s->pNote->value();
+                const uint32_t channel_map  = select_channels(s->pChannel->value());
+                if ((s->nNote != note) || (s->nChannelMap != channel_map))
+                    names_changed   = true;
+                s->nNote        = note;
+                s->nChannelMap  = channel_map;
                 s->nMuteGroup   = (s->pMuteGroup != NULL) ? s->pMuteGroup->value() : i;
                 s->bMuting      = (s->pMuting != NULL) ? s->pMuting->value() >= 0.5f : bMuting;
                 s->bNoteOff     = (s->pNoteOff != NULL) ? s->pNoteOff->value() >= 0.5f : false;
@@ -482,6 +549,9 @@ namespace lsp
                 s->sSampler.set_envelope_edit((i == inst) && (env_ed));
                 s->sSampler.update_settings();
             }
+
+            if (names_changed)
+                pWrapper->query_note_names_update();
         }
 
         void sampler::update_sample_rate(long sr)
@@ -643,9 +713,9 @@ namespace lsp
             // Prepare audio channels
             for (size_t i=0; i<nChannels; ++i)
             {
-                channel_t *c    = &vChannels[i];
-                c->vIn          = c->pIn->buffer<float>();
-                c->vOut         = c->pOut->buffer<float>();
+                channel_t * const c             = &vChannels[i];
+                c->vIn                          = c->pIn->buffer<float>();
+                c->vOut                         = c->pOut->buffer<float>();
             }
 
             // Prepare sampler's buffers
@@ -662,9 +732,9 @@ namespace lsp
                 // Bind direct channels (if present)
                 for (size_t j=0; j<nSamplers; ++j)
                 {
-                    sampler_t *s            = &vSamplers[j];
-                    sampler_channel_t *c    = &s->vChannels[i];
-                    c->vDry                 = (c->pDry != NULL) ? c->pDry->buffer<float>() : NULL;
+                    sampler_t * const s         = &vSamplers[j];
+                    sampler_channel_t * const c = &s->vChannels[i];
+                    c->vDry                     = (c->pDry != NULL) ? c->pDry->buffer<float>() : NULL;
                 }
             }
 
@@ -677,7 +747,7 @@ namespace lsp
                 // Save input data into temporary input buffer
                 for (size_t i=0; i<nChannels; ++i)
                 {
-                    channel_t *c            = &vChannels[i];
+                    channel_t * const c     = &vChannels[i];
                     dsp::copy(c->vTmpIn, c->vIn, count);
                     dsp::fill_zero(c->vOut, count);
                 }
@@ -685,7 +755,7 @@ namespace lsp
                 // Execute all samplers
                 for (size_t i=0; i<nSamplers; ++i)
                 {
-                    sampler_t *s = &vSamplers[i];
+                    sampler_t * const s     = &vSamplers[i];
 
                     // Call sampler for processing
                     s->sSampler.process(tmp_listen, tmp_outs, tmp_ins, count);
@@ -693,7 +763,7 @@ namespace lsp
                     // Preprocess dry channels: fill with zeros
                     for (size_t j=0; j<nChannels; ++j)
                     {
-                        sampler_channel_t *c    = &s->vChannels[j];
+                        sampler_channel_t * const c = &s->vChannels[j];
                         if (c->vDry != NULL)
                             dsp::fill_zero(c->vDry, count);
                     }
@@ -745,7 +815,7 @@ namespace lsp
                 // Post-process the summarized signal from samplers
                 for (size_t i=0; i<nChannels; ++i)
                 {
-                    channel_t *c            = &vChannels[i];
+                    channel_t * const c     = &vChannels[i];
 
                     dsp::mix2(c->vOut, c->vTmpIn, fWet, fDry, count); // Adjust volume between dry and wet channels
                     if (pBypass != NULL)
@@ -759,6 +829,16 @@ namespace lsp
                 // Decrement counter
                 offset                 += count;
             }
+
+            // Notify about changes in the set of loaded files
+            bool files_changed      = false;
+            for (size_t i=0; i<nSamplers; ++i)
+            {
+                if (vSamplers[i].sSampler.commit_files_changed())
+                    files_changed           = true;
+            }
+            if (files_changed)
+                pWrapper->query_note_names_update();
         }
 
         void sampler::dump_sampler(dspu::IStateDumper *v, const sampler_t *s) const
@@ -816,6 +896,55 @@ namespace lsp
             v->write("pOut", s->pOut);
         }
 
+        status_t sampler::note_names(core::NoteNames *names)
+        {
+            if (vSamplers == NULL)
+                return STATUS_OK;
+
+            core::KVTStorage * const kvt    = kvt_lock();
+            lsp_finally {
+                if (kvt != NULL)
+                    kvt_release();
+            };
+
+            for (size_t i=0; i<nSamplers; ++i)
+            {
+                // Skip instruments without samples
+                const sampler_t * const s   = &vSamplers[i];
+
+                // Get name of the instrument
+                LSPString name;
+                if (kvt != NULL)
+                {
+                    char id[0x40];
+                    const char *value   = NULL;
+                    snprintf(id, sizeof(id), "/instrument/%d/name", int(i));
+                    if ((kvt->get(id, &value) == STATUS_OK) && (value != NULL))
+                    {
+                        if (!name.set_utf8(value))
+                            return STATUS_NO_MEM;
+                        name.trim();
+                    }
+                }
+
+                // Use name of the file if instrument has no name
+                if (name.is_empty())
+                {
+                    io::Path path;
+                    if (!s->sSampler.get_loaded_file(&path))
+                        continue;
+                    if (path.get_last_noext(&name) != STATUS_OK)
+                        continue;
+                }
+
+                const status_t res  = names->submit(s->nChannelMap, s->nNote, &name);
+                if (res != STATUS_OK)
+                    return res;
+            }
+
+            return STATUS_OK;
+        }
+
         void sampler::dump(dspu::IStateDumper *v) const
         {
             v->write("nChannels", nChannels);
@@ -852,6 +981,7 @@ namespace lsp
             v->write("fDry", fDry);
             v->write("fWet", fWet);
             v->write("bMuting", bMuting);
+            v->write("bNameListener", bNameListener);
 
             v->write("pMidiIn", pMidiIn);
             v->write("pMidiOut", pMidiOut);

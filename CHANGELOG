@@ -3,7 +3,9 @@
 *******************************************************************************
 
 === 1.0.42 ===
-
+* Multisampler plugins now provide names of instruments as names of MIDI notes to the host
+  for LV2 and CLAP formats, requires support of LV2 MIDNAM or CLAP Note Name extensions by the
+  host (contributed by herrderkekse @ github).
 
 === 1.0.41 ===
 * Updated build scripts and dependencies.
